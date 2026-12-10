@@ -31,17 +31,6 @@ public class NickNamesScript : MonoBehaviourPunCallbacks
 		waitObject = GameObject.Find("Waiting BG");
 	}
 
-	public void Leaving()
-	{
-		StartCoroutine("BackToLobby");
-	}
-
-	IEnumerator BackToLobby()
-	{
-		yield return new WaitForSeconds(0.5f);
-		PhotonNetwork.LoadLevel("Lobby");
-	}
-
 	//This is for the Waiting screen
 
 	public void ReturnToLobby()
@@ -55,9 +44,11 @@ public class NickNamesScript : MonoBehaviourPunCallbacks
 		StartCoroutine(ToLobby());
 	}
 
+	// Se llama desde el RPC GunDamage, que ya se ejecuta en todos los clientes,
+	// así que el mensaje se muestra localmente sin reenviar más RPCs.
 	public void RunMessage(string win, string lose)
 	{
-		this.GetComponent<PhotonView>().RPC("DisplayMessage", RpcTarget.All, win, lose);
+		DisplayMessage(win, lose);
 		UpdateKills(win);
 	}
 
@@ -72,35 +63,60 @@ public class NickNamesScript : MonoBehaviourPunCallbacks
 		}
 	}
 
-	[PunRPC]
 	void DisplayMessage(string win, string lose)
 	{
 		displayPanel.SetActive(true);
 		messageText.text = win + " killed " + lose;
-		StartCoroutine(SwitchOffMessage());
+		StopCoroutine("SwitchOffMessage");
+		StartCoroutine("SwitchOffMessage");
 	}
 
 	IEnumerator SwitchOffMessage()
 	{
 		yield return new WaitForSeconds(3);
-		this.GetComponent<PhotonView>().RPC("MessageOff", RpcTarget.All);
-	}
-
-	[PunRPC]
-	void MessageOff()
-	{
 		displayPanel.SetActive(false);
 	}
 
 	IEnumerator ToLobby()
 	{
 		yield return new WaitForSeconds(0.4f);
-		Cursor.visible = true;
+		PlayerMovement.LockCursor(false);
 		PhotonNetwork.LeaveRoom();
+	}
+
+	// Para quien se une a una sala existente, OnJoinedRoom llega ya en la escena del juego.
+	public override void OnJoinedRoom()
+	{
+		LobbyScript.EnsureUniqueNickName();
+	}
+
+	// Oculta del marcador al jugador que salió o se desconectó.
+	public override void OnPlayerLeftRoom(Photon.Realtime.Player otherPlayer)
+	{
+		for (int i = 0; i < names.Length; i++)
+		{
+			if (names[i].text == otherPlayer.NickName)
+			{
+				names[i].gameObject.SetActive(false);
+				healthbars[i].gameObject.SetActive(false);
+			}
+		}
 	}
 
 	public override void OnLeftRoom()
 	{
-		PhotonNetwork.LoadLevel("Lobby");
+		if (PhotonNetwork.IsConnected)
+		{
+			PhotonNetwork.LoadLevel("Lobby");
+		}
+	}
+
+	// Si se pierde la conexión durante la partida, se regresa al menú principal
+	// en lugar de quedarse en una escena sin red.
+	public override void OnDisconnected(Photon.Realtime.DisconnectCause cause)
+	{
+		Debug.LogWarning("Desconectado durante la partida: " + cause);
+		PlayerMovement.LockCursor(false);
+		UnityEngine.SceneManagement.SceneManager.LoadScene("MainMenu");
 	}
 }

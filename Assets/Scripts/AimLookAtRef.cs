@@ -18,7 +18,8 @@ public class AimLookAtRef : MonoBehaviour
     // Update is called once per frame
     void FixedUpdate()
     {
-        if (this.gameObject.GetComponentInParent<PhotonView>().IsMine == true && isDead == false)
+        // Los bots mueven su propia referencia de mira (BotController).
+        if (PlayerIdentity.IsLocalHuman(this.gameObject.GetComponentInParent<PhotonView>()) && isDead == false)
         {
             this.transform.position = LookAtObject.transform.position;
         }

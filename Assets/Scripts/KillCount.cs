@@ -75,7 +75,9 @@ public class KillCount : MonoBehaviour
 
 		}
 		highestKills.Sort();
-        winnerText.text = highestKills[0].playerName;
+        // Si los dos primeros lugares tienen las mismas muertes, es empate.
+        bool tie = highestKills.Count > 1 && highestKills[0].playerKills == highestKills[1].playerKills;
+        winnerText.text = tie ? "DRAW" : highestKills[0].playerName;
 		for (int i = 0; i < names.Length; i++)
 		{
 			names[i].text = highestKills[i].playerName;

@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using UnityEngine;
 using Photon.Pun;
 using UnityEngine.UI;
-using UnityEditor.Rendering;
 using Photon.Realtime;
 
 public class DisplayColor : MonoBehaviourPunCallbacks
@@ -28,13 +27,18 @@ public class DisplayColor : MonoBehaviourPunCallbacks
         teamMode = namesObject.GetComponent<NickNamesScript>().teamMode;
         isRespawn = namesObject.GetComponent<NickNamesScript>().noRespawn;
         GetComponent<PlayerMovement>().noRespawn = isRespawn;
+        // Nombre y vida sobre la cabeza de los demás jugadores (y bots).
+        if (!PlayerIdentity.IsLocalHuman(GetComponent<PhotonView>()) && GetComponent<OverheadHealth>() == null)
+        {
+            gameObject.AddComponent<OverheadHealth>();
+        }
 	}
 
 	private void Update()
 	{
         if (Input.GetKeyDown(KeyCode.Escape))
         {
-            if (GetComponent<PhotonView>().IsMine == true && waitForPlayers.activeInHierarchy == false)
+            if (PlayerIdentity.IsLocalHuman(GetComponent<PhotonView>()) && waitForPlayers.activeInHierarchy == false)
             {
                 RemoveData();
                 RoomExit();
@@ -66,7 +70,7 @@ public class DisplayColor : MonoBehaviourPunCallbacks
 
     public void Respawn(string name)
     {
-        GetComponent<PhotonView>().RPC("ResetForReplay", RpcTarget.AllBuffered, name);
+        GetComponent<PhotonView>().RPC("ResetForReplay", RpcTarget.All, name);
     }
 
     [PunRPC]
@@ -77,6 +81,8 @@ public class DisplayColor : MonoBehaviourPunCallbacks
             if (name == namesObject.GetComponent<NickNamesScript>().names[i].text)
             {
 				this.GetComponent<Animator>().SetBool("Dead", false);
+				// En los clientes remotos isDead solo se reiniciaba en el dueño; se sincroniza aquí.
+				this.gameObject.GetComponent<PlayerMovement>().isDead = false;
 				this.gameObject.GetComponent<WeaponChangeAdvanced>().isDead = false;
 				this.gameObject.GetComponentInChildren<AimLookAtRef>().isDead = false;
 				this.gameObject.layer = LayerMask.NameToLayer("Default");
@@ -85,40 +91,106 @@ public class DisplayColor : MonoBehaviourPunCallbacks
         }
     }
 
+    // El daño se envía solo al dueño del jugador herido, que es la única autoridad
+    // sobre su vida. Antes cada cliente calculaba el daño por su cuenta y, como los
+    // disparos de distintos tiradores llegan en distinto orden a cada cliente, la
+    // muerte se podía atribuir a tiradores distintos y el marcador no coincidía.
     public void DeliverDamage(string shooterName, string name, float damageAmt)
     {
-        GetComponent<PhotonView>().RPC("GunDamage", RpcTarget.AllBuffered, shooterName, name, damageAmt);
+        PhotonView view = GetComponent<PhotonView>();
+        view.RPC("GunDamage", view.Owner, shooterName, name, damageAmt);
     }
 
+    // Se ejecuta solo en el cliente dueño de este jugador.
     [PunRPC]
     void GunDamage(string shooterName, string name, float damageAmt)
     {
-        for (int i = 0; i < namesObject.GetComponent<NickNamesScript>().names.Length; i++)
+        // Disparos que llegan cuando el jugador ya murió (aún en vuelo por la red)
+        // no deben volver a contar la muerte.
+        if (!GetComponent<PhotonView>().IsMine || this.gameObject.GetComponent<PlayerMovement>().isDead)
         {
-            if (name == namesObject.GetComponent<NickNamesScript>().names[i].text)
-            {
-                if (namesObject.GetComponent<NickNamesScript>().healthbars[i].gameObject.GetComponent<Image>().fillAmount > 0.1f)
-                {
-                    this.GetComponent<Animator>().SetBool("Hit", true);
-                    namesObject.GetComponent<NickNamesScript>().healthbars[i].gameObject.GetComponent<Image>().fillAmount -= damageAmt;
-                }
-                else
-                {
-                    namesObject.GetComponent<NickNamesScript>().healthbars[i].gameObject.GetComponent<Image>().fillAmount = 0;
-					this.GetComponent<Animator>().SetBool("Dead", true);
-                    this.gameObject.GetComponent<PlayerMovement>().isDead = true;
-                    this.gameObject.GetComponent<WeaponChangeAdvanced>().isDead = true;
-                    this.gameObject.GetComponentInChildren<AimLookAtRef>().isDead = true;
-                    namesObject.GetComponent<NickNamesScript>().RunMessage(shooterName, name);
-					this.gameObject.layer = LayerMask.NameToLayer("Ignore Raycast");
-				}
-			}
+            return;
         }
-    }   
+        int slot = FindSlot(name);
+        if (slot < 0)
+        {
+            return;
+        }
+        // En TeamBattle no hay fuego amigo. Se revisa aquí, en el dueño del herido, para
+        // que valga igual para disparos de jugadores en línea y de bots.
+        if (SameTeam(FindSlot(shooterName), slot))
+        {
+            return;
+        }
+        float health =namesObject.GetComponent<NickNamesScript>().healthbars[slot].fillAmount - damageAmt;
+        // RpcTarget.All se ejecuta localmente de inmediato, así que el siguiente
+        // disparo que procese este cliente ya ve la vida actualizada.
+        if (health <= 0.001f)
+        {
+            GetComponent<PhotonView>().RPC("ApplyDeath", RpcTarget.All, shooterName, name);
+        }
+        else
+        {
+            GetComponent<PhotonView>().RPC("ApplyHealth", RpcTarget.All, name, health);
+        }
+    }
 
-    void RemoveData()
+    [PunRPC]
+    void ApplyHealth(string name, float health)
     {
-        GetComponent<PhotonView>().RPC("RemoveMe", RpcTarget.AllBuffered);
+        int slot = FindSlot(name);
+        if (slot < 0)
+        {
+            return;
+        }
+        this.GetComponent<Animator>().SetBool("Hit", true);
+        namesObject.GetComponent<NickNamesScript>().healthbars[slot].fillAmount = health;
+    }
+
+    [PunRPC]
+    void ApplyDeath(string shooterName, string name)
+    {
+        int slot = FindSlot(name);
+        if (slot < 0)
+        {
+            return;
+        }
+        namesObject.GetComponent<NickNamesScript>().healthbars[slot].fillAmount = 0;
+        this.GetComponent<Animator>().SetBool("Dead", true);
+        this.gameObject.GetComponent<PlayerMovement>().isDead = true;
+        this.gameObject.GetComponent<WeaponChangeAdvanced>().isDead = true;
+        this.gameObject.GetComponentInChildren<AimLookAtRef>().isDead = true;
+        namesObject.GetComponent<NickNamesScript>().RunMessage(shooterName, name);
+        this.gameObject.layer = LayerMask.NameToLayer("Ignore Raycast");
+    }
+
+    // Lugares 0-2 son el equipo rojo y 3-5 el verde (igual que TeamKillCount).
+    bool SameTeam(int slotA, int slotB)
+    {
+        if (!teamMode || slotA < 0 || slotB < 0 || slotA == slotB)
+        {
+            return false;
+        }
+        int half = namesObject.GetComponent<NickNamesScript>().names.Length / 2;
+        return (slotA < half) == (slotB < half);
+    }
+
+    int FindSlot(string name)
+    {
+        Text[] names = namesObject.GetComponent<NickNamesScript>().names;
+        for (int i = 0; i < names.Length; i++)
+        {
+            if (name == names[i].text)
+            {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    public void RemoveData()
+    {
+        GetComponent<PhotonView>().RPC("RemoveMe", RpcTarget.All);
     }
 
     void RoomExit()
@@ -126,9 +198,11 @@ public class DisplayColor : MonoBehaviourPunCallbacks
         StartCoroutine(GetReadyToLeave());
     }
 
+	// Se llama desde el RPC SelectedColor, que ya corre en todos los clientes;
+	// antes cada cliente reenviaba AssignColor a todos (N² RPCs guardados en buffer).
 	public void ChooseColor()
     {
-		GetComponent<PhotonView>().RPC("AssignColor", RpcTarget.AllBuffered);
+		AssignColor();
     }
 
     public void PlayGunShot(string name, int weaponNumber)
@@ -161,7 +235,7 @@ public class DisplayColor : MonoBehaviourPunCallbacks
                     this.transform.GetChild(1).GetComponent<Renderer>().material.color = colors[i];
                     namesObject.GetComponent<NickNamesScript>().names[i].gameObject.SetActive(true);
                     namesObject.GetComponent<NickNamesScript>().healthbars[i].gameObject.SetActive(true);
-                    namesObject.GetComponent<NickNamesScript>().names[i].text = this.GetComponent<PhotonView>().Owner.NickName;
+                    namesObject.GetComponent<NickNamesScript>().names[i].text = PlayerIdentity.NameOf(this.GetComponent<PhotonView>());
                 }
             }
 			else if (teamMode == true)
@@ -171,7 +245,7 @@ public class DisplayColor : MonoBehaviourPunCallbacks
 					this.transform.GetChild(1).GetComponent<Renderer>().material.color = teamColors[i];
 					namesObject.GetComponent<NickNamesScript>().names[i].gameObject.SetActive(true);
 					namesObject.GetComponent<NickNamesScript>().healthbars[i].gameObject.SetActive(true);
-					namesObject.GetComponent<NickNamesScript>().names[i].text = this.GetComponent<PhotonView>().Owner.NickName;
+					namesObject.GetComponent<NickNamesScript>().names[i].text = PlayerIdentity.NameOf(this.GetComponent<PhotonView>());
 				}
 			}
 		}
@@ -182,7 +256,7 @@ public class DisplayColor : MonoBehaviourPunCallbacks
     {
         for (int i = 0; i < namesObject.gameObject.GetComponent<NickNamesScript>().names.Length; i++)
         {
-            if (this.GetComponent<PhotonView>().Owner.NickName == namesObject.GetComponent<NickNamesScript>().names[i].text)
+            if (PlayerIdentity.NameOf(this.GetComponent<PhotonView>()) == namesObject.GetComponent<NickNamesScript>().names[i].text)
             {
                 namesObject.GetComponent<NickNamesScript>().names[i].gameObject.SetActive(false);
 				namesObject.GetComponent<NickNamesScript>().healthbars[i].gameObject.SetActive(false);
@@ -193,8 +267,9 @@ public class DisplayColor : MonoBehaviourPunCallbacks
     IEnumerator GetReadyToLeave()
     {
         yield return new WaitForSeconds(1);
-        namesObject.GetComponent<NickNamesScript>().Leaving();
-        Cursor.visible = true;
+        // NickNamesScript.OnLeftRoom carga el Lobby una vez que se salió de la sala.
+        // Cargarlo aquí también podía cambiar la escena de toda la sala si el host salía.
+        PlayerMovement.LockCursor(false);
 		PhotonNetwork.LeaveRoom();
 	}
 

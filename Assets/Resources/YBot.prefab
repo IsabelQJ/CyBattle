@@ -2468,9 +2468,15 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   moveSpeed: 10
   rotateSpeed: 100
+  jumpVelocity: 10
+  groundCheckDistance: 0.2
   isDead: 0
   gameOver: 0
   noRespawn: 0
+  pitchSpeed: 2
+  minPitch: -40
+  maxPitch: 60
+  cameraTarget: {fileID: 0}
 --- !u!114 &3972373321477662197
 MonoBehaviour:
   m_ObjectHideFlags: 0

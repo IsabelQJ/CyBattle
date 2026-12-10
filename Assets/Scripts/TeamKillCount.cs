@@ -77,5 +77,9 @@ public class TeamKillCount : MonoBehaviour
 		{
 			winnerText.text = "GREEN TEAM WINS";
 		}
+		if (RedTeamKills == GreenTeamKills)
+		{
+			winnerText.text = "DRAW";
+		}
 	}
 }
