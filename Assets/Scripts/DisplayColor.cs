@@ -247,7 +247,7 @@ public class DisplayColor : MonoBehaviourPunCallbacks
         yield return new WaitForSeconds(1);
         // NickNamesScript.OnLeftRoom carga el Lobby una vez que se salió de la sala.
         // Cargarlo aquí también podía cambiar la escena de toda la sala si el host salía.
-        Cursor.visible = true;
+        PlayerMovement.LockCursor(false);
 		PhotonNetwork.LeaveRoom();
 	}
 

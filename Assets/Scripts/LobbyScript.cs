@@ -27,6 +27,8 @@ public class LobbyScript : MonoBehaviourPunCallbacks
 	private void Start()
 	{
 		roomNumber.SetActive(false);
+		// Al volver de una partida el cursor debe estar libre para usar el menú.
+		PlayerMovement.LockCursor(false);
 		if (string.IsNullOrEmpty(baseNickName))
 		{
 			baseNickName = PhotonNetwork.LocalPlayer.NickName;

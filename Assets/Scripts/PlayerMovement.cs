@@ -23,11 +23,24 @@ public class PlayerMovement : MonoBehaviour
     private bool startChecking = false;
     private GameObject Canvas;
     private Timer matchTimer;
-    // Giro del mouse acumulado en Update y aplicado en el siguiente paso de física.
-    private float pendingYaw = 0f;
+
+    [Header("Mira (cámara en tercera persona)")]
+    [Tooltip("Grados por unidad de movimiento vertical del mouse.")]
+    public float pitchSpeed = 2f;
+    [Tooltip("Ángulo máximo hacia arriba (negativo) y hacia abajo (positivo).")]
+    public float minPitch = -40f;
+    public float maxPitch = 60f;
+    // Objetivo que sigue la cámara: gira con el mouse (horizontal y vertical) cada
+    // frame, así la cámara es fluida aunque el cuerpo gire en los pasos de física.
+    [HideInInspector]
+    public Transform cameraTarget;
+    private float yaw;
+    private float pitch;
 
 	private void Awake()
 	{
+        cameraTarget = new GameObject("CameraTarget").transform;
+        cameraTarget.SetParent(transform, false);
 		respawnPanel = GameObject.Find("RespawnPanel");
         Canvas = GameObject.Find("Canvas");
         GameObject namesObject = GameObject.Find("namesBG");
@@ -42,7 +55,33 @@ public class PlayerMovement : MonoBehaviour
         rb = GetComponent<Rigidbody>();
         anim = GetComponent<Animator>();
         startPos = transform.position;
+        yaw = transform.eulerAngles.y;
 	}
+
+    // La mira solo responde con el cursor bloqueado; mientras se elige color o hay
+    // un menú abierto el mouse mueve el cursor y la cámara no gira.
+    public static bool AimActive()
+    {
+        return Cursor.lockState == CursorLockMode.Locked;
+    }
+
+    private static bool wantsCursorLock = false;
+
+    public static void LockCursor(bool locked)
+    {
+        wantsCursorLock = locked;
+        Cursor.lockState = locked ? CursorLockMode.Locked : CursorLockMode.None;
+        Cursor.visible = !locked;
+    }
+
+    // Al volver a la ventana (Alt+Tab) se recupera el bloqueo si se estaba jugando.
+    private void OnApplicationFocus(bool hasFocus)
+    {
+        if (hasFocus && wantsCursorLock)
+        {
+            LockCursor(true);
+        }
+    }
 
     void FixedUpdate()
     {
@@ -55,11 +94,9 @@ public class PlayerMovement : MonoBehaviour
             // sin perder la aceleración suave de GetAxis.
             Vector3 input = Vector3.ClampMagnitude(new Vector3(horizontal, 0, vertical), 1f);
 
-            if (input != Vector3.zero)
-            {
-                rb.MoveRotation(rb.rotation * Quaternion.Euler(0, pendingYaw, 0));
-            }
-            pendingYaw = 0f;
+            // El cuerpo siempre mira hacia donde apunta la cámara, para que la mira
+            // fija en el centro coincida con la dirección del personaje.
+            rb.MoveRotation(Quaternion.Euler(0, yaw, 0));
             rb.MovePosition(rb.position + rb.rotation * input * moveSpeed * Time.fixedDeltaTime);
 
             anim.SetFloat("BlendV", vertical);
@@ -71,10 +108,13 @@ public class PlayerMovement : MonoBehaviour
 	{
         if (isDead == false)
         {
-            // El movimiento del mouse es por frame: leerlo en FixedUpdate perdía o
-            // repetía movimiento según los FPS. Se acumula aquí y se aplica en física.
-            // Se escala por el paso fijo para conservar la sensibilidad anterior.
-            pendingYaw += Input.GetAxis("Mouse X") * rotateSpeed * Time.fixedDeltaTime;
+            if (AimActive())
+            {
+                // El movimiento del mouse es por frame, por eso se lee en Update.
+                // Se escala por el paso fijo para conservar la sensibilidad anterior.
+                yaw += Input.GetAxis("Mouse X") * rotateSpeed * Time.fixedDeltaTime;
+                pitch = Mathf.Clamp(pitch - Input.GetAxis("Mouse Y") * pitchSpeed, minPitch, maxPitch);
+            }
 
             if (Input.GetButtonDown("Jump") && canJump == true && IsGrounded())
             {
@@ -85,10 +125,7 @@ public class PlayerMovement : MonoBehaviour
                 StartCoroutine(JumpAgain());
             }
         }
-        else
-        {
-            pendingYaw = 0f;
-        }
+        cameraTarget.rotation = Quaternion.Euler(pitch, yaw, 0);
         if (isDead == true && respawned == false && gameOver == false && noRespawn == false)
         {
             respawned = true;

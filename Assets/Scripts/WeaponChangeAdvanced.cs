@@ -52,8 +52,11 @@ public class WeaponChangeAdvanced : MonoBehaviourPunCallbacks
            // El HUD de munición es compartido: solo el jugador local lo actualiza.
            ammoAmtText.text = ammoAmts[0].ToString();
            cam = camObject.GetComponent<CinemachineVirtualCamera>();
-           cam.Follow = this.gameObject.transform;
-           cam.LookAt = this.gameObject.transform;
+           // La cámara sigue al objetivo que gira con el mouse (incluye inclinación
+           // vertical), no al cuerpo del jugador.
+           Transform cameraTarget = GetComponent<PlayerMovement>().cameraTarget;
+           cam.Follow = cameraTarget;
+           cam.LookAt = cameraTarget;
            //Invoke("SetLookAt", 0.1f);
         }
         else
@@ -67,7 +70,7 @@ public class WeaponChangeAdvanced : MonoBehaviourPunCallbacks
     // Update is called once per frame
     void Update()
     {
-        if (Input.GetMouseButtonDown(0) && isDead == false && choosePanel.activeInHierarchy == false)
+        if (Input.GetMouseButtonDown(0) && isDead == false && choosePanel.activeInHierarchy == false && PlayerMovement.AimActive())
         {
             if (this.GetComponent<PhotonView>().IsMine == true && ammoAmts[weaponNumber] > 0)
             {
@@ -76,7 +79,8 @@ public class WeaponChangeAdvanced : MonoBehaviourPunCallbacks
 				GetComponent<DisplayColor>().PlayGunShot(GetComponent<PhotonView>().Owner.NickName, weaponNumber);
                 this.GetComponent<PhotonView>().RPC("GunMuzzleFlash", RpcTarget.All);
                 RaycastHit hit;
-                Ray ray = Camera.main.ScreenPointToRay(Input.mousePosition);
+                // El disparo sale por el centro de la pantalla, donde está la mira.
+                Ray ray = Camera.main.ViewportPointToRay(new Vector3(0.5f, 0.5f, 0f));
                 this.gameObject.layer = LayerMask.NameToLayer("Ignore Raycast");
                 if (Physics.Raycast(ray, out hit, 500))
                 {

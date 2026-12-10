@@ -80,7 +80,7 @@ public class NickNamesScript : MonoBehaviourPunCallbacks
 	IEnumerator ToLobby()
 	{
 		yield return new WaitForSeconds(0.4f);
-		Cursor.visible = true;
+		PlayerMovement.LockCursor(false);
 		PhotonNetwork.LeaveRoom();
 	}
 
@@ -116,7 +116,7 @@ public class NickNamesScript : MonoBehaviourPunCallbacks
 	public override void OnDisconnected(Photon.Realtime.DisconnectCause cause)
 	{
 		Debug.LogWarning("Desconectado durante la partida: " + cause);
-		Cursor.visible = true;
+		PlayerMovement.LockCursor(false);
 		UnityEngine.SceneManagement.SceneManager.LoadScene("MainMenu");
 	}
 }

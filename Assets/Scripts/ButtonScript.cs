@@ -14,7 +14,7 @@ public class ButtonScript : MonoBehaviour
 
 	private void Start()
 	{
-        Cursor.visible = true;
+        PlayerMovement.LockCursor(false);
         panel = GameObject.Find("ChoosePanel");
         namesObject = GameObject.Find("namesBG");
 	}
@@ -31,7 +31,7 @@ public class ButtonScript : MonoBehaviour
             }
         }
         GetComponent<PhotonView>().RPC("SelectedColor", RpcTarget.AllBuffered, buttonNumber, myID);
-        Cursor.visible = false;
+        PlayerMovement.LockCursor(true);
         panel.SetActive(false);
     }
 
