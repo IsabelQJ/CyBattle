@@ -19,6 +19,8 @@ public class LobbyScript : MonoBehaviourPunCallbacks
 	private TypedLobby selectedLobby;
 	private bool joining = false;
 	private static string baseNickName = null;
+	private string pendingLevel = null;
+	private TypedLobby pendingLobby;
 
 	private void Start()
 	{
@@ -69,10 +71,15 @@ public class LobbyScript : MonoBehaviourPunCallbacks
 		}
 		if (!PhotonNetwork.IsConnectedAndReady || PhotonNetwork.Server != ServerConnection.MasterServer)
 		{
-			Debug.LogWarning("Todavía no hay conexión con el servidor maestro; intenta de nuevo en un momento.");
+			// Al volver de una partida PUN tarda un momento en reconectar con el servidor
+			// maestro. Antes el clic se perdía; ahora se recuerda y se entra al reconectar.
+			pendingLevel = level;
+			pendingLobby = lobby;
+			Debug.Log("Reconectando con el servidor; se entrará a la sala al terminar.");
 			return;
 		}
 
+		pendingLevel = null;
 		joining = true;
 		levelName = level;
 		selectedLobby = lobby;
@@ -83,6 +90,14 @@ public class LobbyScript : MonoBehaviourPunCallbacks
 		PhotonNetwork.LocalPlayer.SetCustomProperties(props);
 
 		PhotonNetwork.JoinRandomRoom(null, 0, MatchmakingMode.FillRoom, selectedLobby, null);
+	}
+
+	public override void OnConnectedToMaster()
+	{
+		if (pendingLevel != null)
+		{
+			JoinMode(pendingLevel, pendingLobby);
+		}
 	}
 
 	public override void OnJoinRandomFailed(short returnCode, string message)

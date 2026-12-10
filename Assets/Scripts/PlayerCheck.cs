@@ -2,10 +2,14 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using Photon.Pun;
+using Photon.Realtime;
 using UnityEngine.UI;
+using Hashtable = ExitGames.Client.Photon.Hashtable;
 
 public class PlayerCheck : MonoBehaviour
 {
+    const string StartedKey = "started";
+
     public int maxPlayersInRoom = 2;
     [Tooltip("Jugadores mínimos para poder entrar a la arena.")]
     public int minPlayersToStart = 2;
@@ -21,11 +25,21 @@ public class PlayerCheck : MonoBehaviour
         {
             return;
         }
-        int playerCount = PhotonNetwork.CurrentRoom.PlayerCount;
+        Room room = PhotonNetwork.CurrentRoom;
+        int playerCount = room.PlayerCount;
+        bool started = room.CustomProperties.ContainsKey(StartedKey);
 
         if (playerCount >= maxPlayersInRoom)
         {
-            PhotonNetwork.CurrentRoom.IsOpen = false;
+            if (room.IsOpen)
+            {
+                room.IsOpen = false;
+            }
+        }
+        else if (!started && !room.IsOpen)
+        {
+            // Alguien salió antes de empezar: se reabre la sala para completar el cupo.
+            room.IsOpen = true;
         }
 
         bool canStart = playerCount >= Mathf.Min(minPlayersToStart, maxPlayersInRoom);
@@ -46,6 +60,10 @@ public class PlayerCheck : MonoBehaviour
     public void EnterTheArena()
     {
         // Al empezar la partida se cierra la sala para que nadie entre a media ronda.
+        // La marca "started" va primero para que ningún otro cliente la reabra.
+        Hashtable props = new Hashtable();
+        props[StartedKey] = true;
+        PhotonNetwork.CurrentRoom.SetCustomProperties(props);
         PhotonNetwork.CurrentRoom.IsOpen = false;
 		this.gameObject.SetActive(false);
 	}

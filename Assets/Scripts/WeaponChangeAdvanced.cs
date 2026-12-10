@@ -8,7 +8,7 @@ using Cinemachine;
 using UnityEngine.UI;
 using Unity.Burst.CompilerServices;
 
-public class WeaponChangeAdvanced : MonoBehaviour
+public class WeaponChangeAdvanced : MonoBehaviourPunCallbacks
 {
 	public TwoBoneIKConstraint leftHand;
 	public TwoBoneIKConstraint rightHand;
@@ -93,28 +93,21 @@ public class WeaponChangeAdvanced : MonoBehaviour
 				this.gameObject.layer = LayerMask.NameToLayer("Default");
 			}
         }
-            if (Input.GetMouseButtonDown(1) && this.gameObject.GetComponent<PhotonView>().IsMine == true && isDead == false)
-            {
-            //weaponNumber++;
-            this.GetComponent<PhotonView>().RPC("Change", RpcTarget.AllBuffered);
-                if (weaponNumber > weapons.Length - 1)
-                {
-                    weaponIcon.GetComponent<Image>().sprite = weaponIcons[0];
-                    ammoAmtText.text = ammoAmts[0].ToString();
-				    weaponNumber = 0;
-                }
-                for (int i = 0; i < weapons.Length; i++)
-                {
-					weapons[i].SetActive(false);
-                }
-			    weapons[weaponNumber].SetActive(true);
-			    weaponIcon.GetComponent<Image>().sprite = weaponIcons[weaponNumber];
-			    ammoAmtText.text = ammoAmts[weaponNumber].ToString();
-			    leftHand.data.target = leftTargets[weaponNumber];
-                rightHand.data.target = rightTargets[weaponNumber];
-                leftThumb.data.target = thumbTargets[weaponNumber];
-                rig.Build();
-            }       
+        if (Input.GetMouseButtonDown(1) && this.gameObject.GetComponent<PhotonView>().IsMine == true && isDead == false)
+        {
+            int next = (weaponNumber + 1) % weapons.Length;
+            this.GetComponent<PhotonView>().RPC("SetWeapon", RpcTarget.All, next);
+        }
+    }
+
+    // Quien entra a la sala después recibe el arma actual de este jugador. Antes cada
+    // cambio de arma se guardaba en el buffer del servidor durante toda la partida.
+    public override void OnPlayerEnteredRoom(Photon.Realtime.Player newPlayer)
+    {
+        if (photonView.IsMine && weaponNumber != 0)
+        {
+            photonView.RPC("SetWeapon", newPlayer, weaponNumber);
+        }
     }
 
     public void UpdatePickup()
@@ -131,18 +124,14 @@ public class WeaponChangeAdvanced : MonoBehaviour
 		StartCoroutine(MuzzleOff(flashIndex));
 	}
 
+	// Recibe el índice del arma en lugar de "siguiente arma", así el resultado no
+	// depende de cuántos cambios haya recibido antes cada cliente.
 	[PunRPC]
-
-	public void Change()
+	void SetWeapon(int index)
 	{
-		weaponNumber++;
-		if (weaponNumber > weapons.Length - 1)
-		{
-			weaponNumber = 0;
-		}
+		weaponNumber = Mathf.Clamp(index, 0, weapons.Length - 1);
 		for (int i = 0; i < weapons.Length; i++)
 		{
-
 			weapons[i].SetActive(false);
 		}
 		weapons[weaponNumber].SetActive(true);
@@ -150,6 +139,12 @@ public class WeaponChangeAdvanced : MonoBehaviour
 		rightHand.data.target = rightTargets[weaponNumber];
 		leftThumb.data.target = thumbTargets[weaponNumber];
 		rig.Build();
+
+		if (photonView.IsMine)
+		{
+			weaponIcon.sprite = weaponIcons[weaponNumber];
+			ammoAmtText.text = ammoAmts[weaponNumber].ToString();
+		}
 	}
 
     // Cada cliente apaga su propio fogonazo localmente; antes cada receptor

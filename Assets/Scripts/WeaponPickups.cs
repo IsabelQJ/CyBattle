@@ -3,12 +3,15 @@ using System.Collections.Generic;
 using UnityEngine;
 using Photon.Pun;
 
+// Las armas son objetos de sala. El host decide quién recoge cada una: antes, si dos
+// jugadores la tocaban casi a la vez, los dos recibían la munición.
 public class WeaponPickups : MonoBehaviour
 {
     private AudioSource audioPlayer;
     public float respawnTime = 5;
     public int weaponType = 1;
     public int ammoRefillAmt = 60;
+    private bool available = true;
 
     // Start is called before the first frame update
     void Start()
@@ -18,13 +21,13 @@ public class WeaponPickups : MonoBehaviour
 
 	private void OnTriggerEnter(Collider other)
 	{
-        if (!other.CompareTag("Player"))
+        if (!available || !other.CompareTag("Player"))
         {
             return;
         }
 
         // El trigger se dispara en todos los clientes; solo el cliente del jugador
-        // que recogió el arma la procesa, para no duplicar RPCs ni tocar el HUD ajeno.
+        // que tocó el arma pide recogerla.
         PhotonView playerView = other.GetComponent<PhotonView>();
         WeaponChangeAdvanced weapons = other.GetComponent<WeaponChangeAdvanced>();
         if (playerView == null || !playerView.IsMine || weapons == null || weapons.isDead)
@@ -32,18 +35,50 @@ public class WeaponPickups : MonoBehaviour
             return;
         }
 
-        this.GetComponent<PhotonView>().RPC("PickedUp", RpcTarget.All);
-        weapons.ammoAmts[weaponType - 1] += ammoRefillAmt;
-        weapons.UpdatePickup();
+        this.GetComponent<PhotonView>().RPC("RequestPickup", RpcTarget.MasterClient);
 	}
 
+    // Solo en el host: la primera solicitud se queda con el arma y las demás se ignoran.
     [PunRPC]
-    void PickedUp()
+    void RequestPickup(PhotonMessageInfo info)
     {
+        if (!PhotonNetwork.IsMasterClient || !available)
+        {
+            return;
+        }
+        // RpcTarget.All se ejecuta localmente de inmediato y marca el arma como no
+        // disponible antes de procesar la siguiente solicitud.
+        this.GetComponent<PhotonView>().RPC("PickedUp", RpcTarget.All, info.Sender.ActorNumber);
+    }
+
+    [PunRPC]
+    void PickedUp(int actorNumber)
+    {
+        available = false;
         audioPlayer.Play();
         SetVisible(false);
         StopAllCoroutines();
         StartCoroutine(WaitToRespawn());
+
+        if (actorNumber == PhotonNetwork.LocalPlayer.ActorNumber)
+        {
+            GiveAmmoToLocalPlayer();
+        }
+    }
+
+    void GiveAmmoToLocalPlayer()
+    {
+        foreach (GameObject player in GameObject.FindGameObjectsWithTag("Player"))
+        {
+            PhotonView view = player.GetComponent<PhotonView>();
+            WeaponChangeAdvanced weapons = player.GetComponent<WeaponChangeAdvanced>();
+            if (view != null && view.IsMine && weapons != null)
+            {
+                weapons.ammoAmts[weaponType - 1] += ammoRefillAmt;
+                weapons.UpdatePickup();
+                return;
+            }
+        }
     }
 
     void SetVisible(bool visible)
@@ -64,6 +99,7 @@ public class WeaponPickups : MonoBehaviour
 	IEnumerator WaitToRespawn()
     {
         yield return new WaitForSeconds(respawnTime);
+        available = true;
 		SetVisible(true);
 	}
 }

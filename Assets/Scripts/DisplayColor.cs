@@ -65,7 +65,7 @@ public class DisplayColor : MonoBehaviourPunCallbacks
 
     public void Respawn(string name)
     {
-        GetComponent<PhotonView>().RPC("ResetForReplay", RpcTarget.AllBuffered, name);
+        GetComponent<PhotonView>().RPC("ResetForReplay", RpcTarget.All, name);
     }
 
     [PunRPC]
@@ -168,7 +168,7 @@ public class DisplayColor : MonoBehaviourPunCallbacks
 
     void RemoveData()
     {
-        GetComponent<PhotonView>().RPC("RemoveMe", RpcTarget.AllBuffered);
+        GetComponent<PhotonView>().RPC("RemoveMe", RpcTarget.All);
     }
 
     void RoomExit()

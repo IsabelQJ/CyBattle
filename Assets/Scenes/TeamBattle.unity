@@ -291115,7 +291115,6 @@ MonoBehaviour:
   - {fileID: 2117976080}
   - {fileID: 893635487}
   - {fileID: 22154949}
-  weaponRespawnTime: 10
 --- !u!4 &2048368642
 Transform:
   m_ObjectHideFlags: 0

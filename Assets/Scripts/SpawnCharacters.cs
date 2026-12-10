@@ -13,7 +13,6 @@ public class SpawnCharacters : MonoBehaviour
     public Transform[] spawnPoints;
     public GameObject[] weapons;
     public Transform[] weaponSpawnPoints;
-    public float weaponRespawnTime = 10;
 
     // Start is called before the first frame update
     void Start()

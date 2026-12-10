@@ -9,6 +9,8 @@ public class PlayerMovement : MonoBehaviour
     public float rotateSpeed = 100.0f;
     [Tooltip("Velocidad vertical del salto (m/s). 10 equivale al salto anterior a 60 FPS.")]
     public float jumpVelocity = 10f;
+    [Tooltip("Distancia bajo los pies a la que se considera que el jugador está en el suelo.")]
+    public float groundCheckDistance = 0.2f;
     private Rigidbody rb;
     private Animator anim;
     private bool canJump = true;
@@ -20,37 +22,48 @@ public class PlayerMovement : MonoBehaviour
     public bool noRespawn;
     private bool startChecking = false;
     private GameObject Canvas;
+    private Timer matchTimer;
+    // Giro del mouse acumulado en Update y aplicado en el siguiente paso de física.
+    private float pendingYaw = 0f;
 
 	private void Awake()
 	{
 		respawnPanel = GameObject.Find("RespawnPanel");
         Canvas = GameObject.Find("Canvas");
+        GameObject namesObject = GameObject.Find("namesBG");
+        if (namesObject != null)
+        {
+            matchTimer = namesObject.GetComponent<Timer>();
+        }
 	}
 	// Start is called before the first frame update
 	void Start()
     {
-        rb = GetComponent<Rigidbody>(); 
+        rb = GetComponent<Rigidbody>();
         anim = GetComponent<Animator>();
         startPos = transform.position;
 	}
 
-    // Update is called once per frame
     void FixedUpdate()
     {
 		if (isDead == false)
         {
             respawnPanel.SetActive(false);
-			Vector3 movement = new Vector3(Input.GetAxis("Horizontal"), 0, Input.GetAxis("Vertical")).normalized;
+            float horizontal = Input.GetAxis("Horizontal");
+            float vertical = Input.GetAxis("Vertical");
+            // Se limita la magnitud a 1 para no avanzar más rápido en diagonal,
+            // sin perder la aceleración suave de GetAxis.
+            Vector3 input = Vector3.ClampMagnitude(new Vector3(horizontal, 0, vertical), 1f);
 
-            Vector3 rotateY = new Vector3(0, Input.GetAxis("Mouse X") * rotateSpeed * Time.deltaTime, 0);
-            if (movement != Vector3.zero)
+            if (input != Vector3.zero)
             {
-                rb.MoveRotation(rb.rotation * Quaternion.Euler(rotateY));
+                rb.MoveRotation(rb.rotation * Quaternion.Euler(0, pendingYaw, 0));
             }
-            rb.MovePosition(rb.position + transform.forward * Input.GetAxis("Vertical") * moveSpeed * Time.deltaTime + transform.right * Input.GetAxis("Horizontal") * moveSpeed * Time.deltaTime);
+            pendingYaw = 0f;
+            rb.MovePosition(rb.position + rb.rotation * input * moveSpeed * Time.fixedDeltaTime);
 
-            anim.SetFloat("BlendV", Input.GetAxis("Vertical"));
-            anim.SetFloat("BlendH", Input.GetAxis("Horizontal"));
+            anim.SetFloat("BlendV", vertical);
+            anim.SetFloat("BlendH", horizontal);
         }
 	}
 
@@ -58,7 +71,12 @@ public class PlayerMovement : MonoBehaviour
 	{
         if (isDead == false)
         {
-            if (Input.GetButtonDown("Jump") && canJump == true)
+            // El movimiento del mouse es por frame: leerlo en FixedUpdate perdía o
+            // repetía movimiento según los FPS. Se acumula aquí y se aplica en física.
+            // Se escala por el paso fijo para conservar la sensibilidad anterior.
+            pendingYaw += Input.GetAxis("Mouse X") * rotateSpeed * Time.fixedDeltaTime;
+
+            if (Input.GetButtonDown("Jump") && canJump == true && IsGrounded())
             {
                 canJump = false;
                 // VelocityChange es un impulso instantáneo: no debe multiplicarse por
@@ -66,6 +84,10 @@ public class PlayerMovement : MonoBehaviour
                 rb.AddForce(Vector3.up * jumpVelocity, ForceMode.VelocityChange);
                 StartCoroutine(JumpAgain());
             }
+        }
+        else
+        {
+            pendingYaw = 0f;
         }
         if (isDead == true && respawned == false && gameOver == false && noRespawn == false)
         {
@@ -88,6 +110,14 @@ public class PlayerMovement : MonoBehaviour
 
 	}
 
+    // El pivote del jugador está en los pies. El rayo parte de dentro de su propio
+    // collider, que Unity ignora en ese caso, y no cuenta los triggers de las armas.
+    bool IsGrounded()
+    {
+        return Physics.Raycast(rb.position + Vector3.up * 0.1f, Vector3.down, 0.1f + groundCheckDistance,
+            Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+    }
+
     void CheckForWinner()
     {
         if (PhotonNetwork.InRoom && PhotonNetwork.CurrentRoom.PlayerCount == 1 && noRespawn == true)
@@ -105,9 +135,19 @@ public class PlayerMovement : MonoBehaviour
     IEnumerator RespawnWait()
     {
         yield return new WaitForSeconds(3);
+        // Si el partido terminó durante la espera, el jugador no reaparece: antes
+        // podía moverse hasta un segundo después del final.
+        if (gameOver || (matchTimer != null && matchTimer.timeStop))
+        {
+            yield break;
+        }
+        // Se limpia la velocidad que llevaba al morir (caída, salto).
+        rb.velocity = Vector3.zero;
+        rb.angularVelocity = Vector3.zero;
+        rb.position = startPos;
+		transform.position = startPos;
         isDead = false;
         respawned = false;
-		transform.position = startPos;
 		GetComponent<DisplayColor>().Respawn(GetComponent<PhotonView>().Owner.NickName);
     }
 
