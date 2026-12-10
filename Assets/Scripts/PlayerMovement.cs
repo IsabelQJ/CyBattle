@@ -79,7 +79,8 @@ public class PlayerMovement : MonoBehaviour
 			respawned = true;
             GetComponent<DisplayColor>().NoRespawnExit();
 		}
-        if (PhotonNetwork.CurrentRoom.PlayerCount > 1 && startChecking == false)
+        // Al salir de la sala CurrentRoom es nulo mientras carga la escena siguiente.
+        if (PhotonNetwork.InRoom && PhotonNetwork.CurrentRoom.PlayerCount > 1 && startChecking == false)
         {
             startChecking = true;
             InvokeRepeating("CheckForWinner", 3, 3);
@@ -89,7 +90,7 @@ public class PlayerMovement : MonoBehaviour
 
     void CheckForWinner()
     {
-        if (PhotonNetwork.CurrentRoom.PlayerCount == 1 && noRespawn == true)
+        if (PhotonNetwork.InRoom && PhotonNetwork.CurrentRoom.PlayerCount == 1 && noRespawn == true)
         {
             Canvas.GetComponent<KillCount>().NoRespawnWinner(GetComponent<PhotonView>().Owner.NickName);
         }

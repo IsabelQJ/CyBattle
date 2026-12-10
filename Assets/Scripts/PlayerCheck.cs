@@ -16,6 +16,11 @@ public class PlayerCheck : MonoBehaviour
     // Update is called once per frame
     void Update()
     {
+        // Al salir de la sala CurrentRoom es nulo mientras carga la escena siguiente.
+        if (!PhotonNetwork.InRoom)
+        {
+            return;
+        }
         int playerCount = PhotonNetwork.CurrentRoom.PlayerCount;
 
         if (playerCount >= maxPlayersInRoom)

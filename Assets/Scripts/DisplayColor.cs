@@ -86,42 +86,85 @@ public class DisplayColor : MonoBehaviourPunCallbacks
         }
     }
 
+    // El daño se envía solo al dueño del jugador herido, que es la única autoridad
+    // sobre su vida. Antes cada cliente calculaba el daño por su cuenta y, como los
+    // disparos de distintos tiradores llegan en distinto orden a cada cliente, la
+    // muerte se podía atribuir a tiradores distintos y el marcador no coincidía.
     public void DeliverDamage(string shooterName, string name, float damageAmt)
     {
-        GetComponent<PhotonView>().RPC("GunDamage", RpcTarget.AllBuffered, shooterName, name, damageAmt);
+        PhotonView view = GetComponent<PhotonView>();
+        view.RPC("GunDamage", view.Owner, shooterName, name, damageAmt);
     }
 
+    // Se ejecuta solo en el cliente dueño de este jugador.
     [PunRPC]
     void GunDamage(string shooterName, string name, float damageAmt)
     {
         // Disparos que llegan cuando el jugador ya murió (aún en vuelo por la red)
         // no deben volver a contar la muerte.
-        if (this.gameObject.GetComponent<PlayerMovement>().isDead)
+        if (!GetComponent<PhotonView>().IsMine || this.gameObject.GetComponent<PlayerMovement>().isDead)
         {
             return;
         }
-        for (int i = 0; i < namesObject.GetComponent<NickNamesScript>().names.Length; i++)
+        int slot = FindSlot(name);
+        if (slot < 0)
         {
-            if (name == namesObject.GetComponent<NickNamesScript>().names[i].text)
-            {
-                if (namesObject.GetComponent<NickNamesScript>().healthbars[i].gameObject.GetComponent<Image>().fillAmount > 0.1f)
-                {
-                    this.GetComponent<Animator>().SetBool("Hit", true);
-                    namesObject.GetComponent<NickNamesScript>().healthbars[i].gameObject.GetComponent<Image>().fillAmount -= damageAmt;
-                }
-                else
-                {
-                    namesObject.GetComponent<NickNamesScript>().healthbars[i].gameObject.GetComponent<Image>().fillAmount = 0;
-					this.GetComponent<Animator>().SetBool("Dead", true);
-                    this.gameObject.GetComponent<PlayerMovement>().isDead = true;
-                    this.gameObject.GetComponent<WeaponChangeAdvanced>().isDead = true;
-                    this.gameObject.GetComponentInChildren<AimLookAtRef>().isDead = true;
-                    namesObject.GetComponent<NickNamesScript>().RunMessage(shooterName, name);
-					this.gameObject.layer = LayerMask.NameToLayer("Ignore Raycast");
-				}
-			}
+            return;
         }
-    }   
+        float health = namesObject.GetComponent<NickNamesScript>().healthbars[slot].fillAmount - damageAmt;
+        // RpcTarget.All se ejecuta localmente de inmediato, así que el siguiente
+        // disparo que procese este cliente ya ve la vida actualizada.
+        if (health <= 0.001f)
+        {
+            GetComponent<PhotonView>().RPC("ApplyDeath", RpcTarget.All, shooterName, name);
+        }
+        else
+        {
+            GetComponent<PhotonView>().RPC("ApplyHealth", RpcTarget.All, name, health);
+        }
+    }
+
+    [PunRPC]
+    void ApplyHealth(string name, float health)
+    {
+        int slot = FindSlot(name);
+        if (slot < 0)
+        {
+            return;
+        }
+        this.GetComponent<Animator>().SetBool("Hit", true);
+        namesObject.GetComponent<NickNamesScript>().healthbars[slot].fillAmount = health;
+    }
+
+    [PunRPC]
+    void ApplyDeath(string shooterName, string name)
+    {
+        int slot = FindSlot(name);
+        if (slot < 0)
+        {
+            return;
+        }
+        namesObject.GetComponent<NickNamesScript>().healthbars[slot].fillAmount = 0;
+        this.GetComponent<Animator>().SetBool("Dead", true);
+        this.gameObject.GetComponent<PlayerMovement>().isDead = true;
+        this.gameObject.GetComponent<WeaponChangeAdvanced>().isDead = true;
+        this.gameObject.GetComponentInChildren<AimLookAtRef>().isDead = true;
+        namesObject.GetComponent<NickNamesScript>().RunMessage(shooterName, name);
+        this.gameObject.layer = LayerMask.NameToLayer("Ignore Raycast");
+    }
+
+    int FindSlot(string name)
+    {
+        Text[] names = namesObject.GetComponent<NickNamesScript>().names;
+        for (int i = 0; i < names.Length; i++)
+        {
+            if (name == names[i].text)
+            {
+                return i;
+            }
+        }
+        return -1;
+    }
 
     void RemoveData()
     {
