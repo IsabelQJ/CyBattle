@@ -32,28 +32,66 @@ public class SpawnCharacters : MonoBehaviour
     }
 
     // Usar PlayerCount repetía punto si alguien salía y entraba otro jugador.
-    // Cada jugador reserva su punto en sus propiedades y se elige el primero libre.
+    // Cada jugador reserva su punto en sus propiedades. Como dos jugadores pueden entrar
+    // casi al mismo tiempo, a quienes entraron antes y aún no reservan se les asigna
+    // (de forma simulada y determinista, por ActorNumber) el punto que van a tomar.
     int ClaimFreeSpawnIndex()
     {
         HashSet<int> used = new HashSet<int>();
         foreach (Player other in PhotonNetwork.PlayerListOthers)
         {
-            object claimed;
-            if (other.CustomProperties.TryGetValue(SpawnKey, out claimed) && claimed is int)
+            int claimed;
+            if (TryGetClaim(other, out claimed))
             {
-                used.Add((int)claimed);
+                used.Add(claimed);
             }
         }
 
+        Player[] players = PhotonNetwork.PlayerList;
+        System.Array.Sort(players, (a, b) => a.ActorNumber.CompareTo(b.ActorNumber));
+
         int index = 0;
-        while (used.Contains(index) && index < spawnPoints.Length - 1)
+        foreach (Player p in players)
         {
-            index++;
+            int claimed;
+            if (!p.IsLocal && TryGetClaim(p, out claimed))
+            {
+                continue;
+            }
+            int free = FirstFree(used);
+            if (p.IsLocal)
+            {
+                index = free;
+                break;
+            }
+            used.Add(free);
         }
 
         Hashtable props = new Hashtable();
         props[SpawnKey] = index;
         PhotonNetwork.LocalPlayer.SetCustomProperties(props);
+        return index;
+    }
+
+    static bool TryGetClaim(Player p, out int index)
+    {
+        object value;
+        if (p.CustomProperties.TryGetValue(SpawnKey, out value) && value is int)
+        {
+            index = (int)value;
+            return true;
+        }
+        index = -1;
+        return false;
+    }
+
+    int FirstFree(HashSet<int> used)
+    {
+        int index = 0;
+        while (used.Contains(index) && index < spawnPoints.Length - 1)
+        {
+            index++;
+        }
         return index;
     }
 

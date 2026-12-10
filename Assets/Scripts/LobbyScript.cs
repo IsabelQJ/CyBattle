@@ -125,9 +125,15 @@ public class LobbyScript : MonoBehaviourPunCallbacks
 	}
 
 	// Todo el juego identifica a los jugadores por su apodo, así que debe ser único en la sala.
-	void EnsureUniqueNickName()
+	// Ojo: en quien se une a una sala existente, PUN entrega OnJoinedRoom después de cargar
+	// la escena del juego (este script ya no existe), por eso NickNamesScript también lo llama.
+	public static void EnsureUniqueNickName()
 	{
 		// Se parte del apodo original para no acumular sufijos entre partidas.
+		if (string.IsNullOrEmpty(baseNickName))
+		{
+			baseNickName = PhotonNetwork.LocalPlayer.NickName;
+		}
 		string baseName = baseNickName;
 		PhotonNetwork.LocalPlayer.NickName = baseName;
 		foreach (Player other in PhotonNetwork.PlayerListOthers)

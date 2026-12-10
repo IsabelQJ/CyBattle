@@ -84,6 +84,25 @@ public class NickNamesScript : MonoBehaviourPunCallbacks
 		PhotonNetwork.LeaveRoom();
 	}
 
+	// Para quien se une a una sala existente, OnJoinedRoom llega ya en la escena del juego.
+	public override void OnJoinedRoom()
+	{
+		LobbyScript.EnsureUniqueNickName();
+	}
+
+	// Oculta del marcador al jugador que salió o se desconectó.
+	public override void OnPlayerLeftRoom(Photon.Realtime.Player otherPlayer)
+	{
+		for (int i = 0; i < names.Length; i++)
+		{
+			if (names[i].text == otherPlayer.NickName)
+			{
+				names[i].gameObject.SetActive(false);
+				healthbars[i].gameObject.SetActive(false);
+			}
+		}
+	}
+
 	public override void OnLeftRoom()
 	{
 		if (PhotonNetwork.IsConnected)

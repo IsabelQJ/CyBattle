@@ -2468,6 +2468,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   moveSpeed: 10
   rotateSpeed: 100
+  jumpVelocity: 10
   isDead: 0
   gameOver: 0
   noRespawn: 0

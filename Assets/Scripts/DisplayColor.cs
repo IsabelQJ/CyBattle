@@ -76,6 +76,8 @@ public class DisplayColor : MonoBehaviourPunCallbacks
             if (name == namesObject.GetComponent<NickNamesScript>().names[i].text)
             {
 				this.GetComponent<Animator>().SetBool("Dead", false);
+				// En los clientes remotos isDead solo se reiniciaba en el dueño; se sincroniza aquí.
+				this.gameObject.GetComponent<PlayerMovement>().isDead = false;
 				this.gameObject.GetComponent<WeaponChangeAdvanced>().isDead = false;
 				this.gameObject.GetComponentInChildren<AimLookAtRef>().isDead = false;
 				this.gameObject.layer = LayerMask.NameToLayer("Default");
@@ -92,6 +94,12 @@ public class DisplayColor : MonoBehaviourPunCallbacks
     [PunRPC]
     void GunDamage(string shooterName, string name, float damageAmt)
     {
+        // Disparos que llegan cuando el jugador ya murió (aún en vuelo por la red)
+        // no deben volver a contar la muerte.
+        if (this.gameObject.GetComponent<PlayerMovement>().isDead)
+        {
+            return;
+        }
         for (int i = 0; i < namesObject.GetComponent<NickNamesScript>().names.Length; i++)
         {
             if (name == namesObject.GetComponent<NickNamesScript>().names[i].text)
