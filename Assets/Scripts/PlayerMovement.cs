@@ -159,7 +159,7 @@ public class PlayerMovement : MonoBehaviour
     {
         if (PhotonNetwork.InRoom && PhotonNetwork.CurrentRoom.PlayerCount == 1 && noRespawn == true)
         {
-            Canvas.GetComponent<KillCount>().NoRespawnWinner(GetComponent<PhotonView>().Owner.NickName);
+            Canvas.GetComponent<KillCount>().NoRespawnWinner(PlayerIdentity.NameOf(GetComponent<PhotonView>()));
         }
     }
 
@@ -185,7 +185,7 @@ public class PlayerMovement : MonoBehaviour
 		transform.position = startPos;
         isDead = false;
         respawned = false;
-		GetComponent<DisplayColor>().Respawn(GetComponent<PhotonView>().Owner.NickName);
+		GetComponent<DisplayColor>().Respawn(PlayerIdentity.NameOf(GetComponent<PhotonView>()));
     }
 
 }

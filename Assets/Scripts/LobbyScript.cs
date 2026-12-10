@@ -73,7 +73,8 @@ public class LobbyScript : MonoBehaviourPunCallbacks
 		{
 			return;
 		}
-		if (!PhotonNetwork.IsConnectedAndReady || PhotonNetwork.Server != ServerConnection.MasterServer)
+		// En modo offline no hay servidor: JoinRandomRoom crea al instante una sala local.
+		if (!PhotonNetwork.IsConnectedAndReady || (!PhotonNetwork.OfflineMode && PhotonNetwork.Server != ServerConnection.MasterServer))
 		{
 			// Al volver de una partida PUN tarda un momento en reconectar con el servidor
 			// maestro. Antes el clic se perdía; ahora se recuerda y se entra al reconectar.

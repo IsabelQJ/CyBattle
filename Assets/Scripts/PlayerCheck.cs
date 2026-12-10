@@ -42,7 +42,8 @@ public class PlayerCheck : MonoBehaviour
             room.IsOpen = true;
         }
 
-        bool canStart = playerCount >= Mathf.Min(minPlayersToStart, maxPlayersInRoom);
+        // En modo offline los lugares vacíos los ocupan bots: no hay que esperar a nadie.
+        bool canStart = PhotonNetwork.OfflineMode || playerCount >= Mathf.Min(minPlayersToStart, maxPlayersInRoom);
         hint1.SetActive(!canStart);
         hint2.SetActive(!canStart);
         enterButton.SetActive(canStart);

@@ -33,7 +33,7 @@ public class DisplayColor : MonoBehaviourPunCallbacks
 	{
         if (Input.GetKeyDown(KeyCode.Escape))
         {
-            if (GetComponent<PhotonView>().IsMine == true && waitForPlayers.activeInHierarchy == false)
+            if (PlayerIdentity.IsLocalHuman(GetComponent<PhotonView>()) && waitForPlayers.activeInHierarchy == false)
             {
                 RemoveData();
                 RoomExit();
@@ -166,7 +166,7 @@ public class DisplayColor : MonoBehaviourPunCallbacks
         return -1;
     }
 
-    void RemoveData()
+    public void RemoveData()
     {
         GetComponent<PhotonView>().RPC("RemoveMe", RpcTarget.All);
     }
@@ -213,7 +213,7 @@ public class DisplayColor : MonoBehaviourPunCallbacks
                     this.transform.GetChild(1).GetComponent<Renderer>().material.color = colors[i];
                     namesObject.GetComponent<NickNamesScript>().names[i].gameObject.SetActive(true);
                     namesObject.GetComponent<NickNamesScript>().healthbars[i].gameObject.SetActive(true);
-                    namesObject.GetComponent<NickNamesScript>().names[i].text = this.GetComponent<PhotonView>().Owner.NickName;
+                    namesObject.GetComponent<NickNamesScript>().names[i].text = PlayerIdentity.NameOf(this.GetComponent<PhotonView>());
                 }
             }
 			else if (teamMode == true)
@@ -223,7 +223,7 @@ public class DisplayColor : MonoBehaviourPunCallbacks
 					this.transform.GetChild(1).GetComponent<Renderer>().material.color = teamColors[i];
 					namesObject.GetComponent<NickNamesScript>().names[i].gameObject.SetActive(true);
 					namesObject.GetComponent<NickNamesScript>().healthbars[i].gameObject.SetActive(true);
-					namesObject.GetComponent<NickNamesScript>().names[i].text = this.GetComponent<PhotonView>().Owner.NickName;
+					namesObject.GetComponent<NickNamesScript>().names[i].text = PlayerIdentity.NameOf(this.GetComponent<PhotonView>());
 				}
 			}
 		}
@@ -234,7 +234,7 @@ public class DisplayColor : MonoBehaviourPunCallbacks
     {
         for (int i = 0; i < namesObject.gameObject.GetComponent<NickNamesScript>().names.Length; i++)
         {
-            if (this.GetComponent<PhotonView>().Owner.NickName == namesObject.GetComponent<NickNamesScript>().names[i].text)
+            if (PlayerIdentity.NameOf(this.GetComponent<PhotonView>()) == namesObject.GetComponent<NickNamesScript>().names[i].text)
             {
                 namesObject.GetComponent<NickNamesScript>().names[i].gameObject.SetActive(false);
 				namesObject.GetComponent<NickNamesScript>().healthbars[i].gameObject.SetActive(false);

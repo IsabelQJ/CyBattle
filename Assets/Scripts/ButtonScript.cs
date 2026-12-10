@@ -24,7 +24,7 @@ public class ButtonScript : MonoBehaviour
         players = GameObject.FindGameObjectsWithTag("Player");
         for (int i = 0; i < players.Length; i++)
         {
-            if (players[i].GetComponent<PhotonView>().IsMine == true)
+            if (PlayerIdentity.IsLocalHuman(players[i].GetComponent<PhotonView>()))
             {
                 myID = players[i].GetComponent<PhotonView>().ViewID; 
                 break;
@@ -43,6 +43,11 @@ public class ButtonScript : MonoBehaviour
         {
             players[i].GetComponent<DisplayColor>().viewID[buttonNumber] = myID;
             players[i].GetComponent<DisplayColor>().ChooseColor();
+        }
+        // En modo offline los bots toman los colores que quedaron libres.
+        if (PhotonNetwork.OfflineMode && OfflineBots.Instance != null)
+        {
+            OfflineBots.Instance.AssignSlots(buttonNumber);
         }
         namesObject.GetComponent<Timer>().BeginTimer();
         this.transform.gameObject.SetActive(false);

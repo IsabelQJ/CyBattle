@@ -30,7 +30,8 @@ public class WeaponPickups : MonoBehaviour
         // que tocó el arma pide recogerla.
         PhotonView playerView = other.GetComponent<PhotonView>();
         WeaponChangeAdvanced weapons = other.GetComponent<WeaponChangeAdvanced>();
-        if (playerView == null || !playerView.IsMine || weapons == null || weapons.isDead)
+        // Los bots no recogen armas: tienen munición ilimitada del arma inicial.
+        if (!PlayerIdentity.IsLocalHuman(playerView) || weapons == null || weapons.isDead)
         {
             return;
         }
@@ -72,7 +73,7 @@ public class WeaponPickups : MonoBehaviour
         {
             PhotonView view = player.GetComponent<PhotonView>();
             WeaponChangeAdvanced weapons = player.GetComponent<WeaponChangeAdvanced>();
-            if (view != null && view.IsMine && weapons != null)
+            if (PlayerIdentity.IsLocalHuman(view) && weapons != null)
             {
                 weapons.ammoAmts[weaponType - 1] += ammoRefillAmt;
                 weapons.UpdatePickup();

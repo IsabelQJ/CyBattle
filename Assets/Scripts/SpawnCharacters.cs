@@ -27,6 +27,12 @@ public class SpawnCharacters : MonoBehaviour
             {
                 SpawnWeaponsStart();
             }
+
+            // Modo offline: los demás lugares de la partida los ocupan bots.
+            if (PhotonNetwork.OfflineMode)
+            {
+                gameObject.AddComponent<OfflineBots>().Spawn(character.name, spawnPoints, spawnIndex);
+            }
 		}
     }
 
