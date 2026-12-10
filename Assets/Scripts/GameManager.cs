@@ -2,6 +2,7 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using Photon.Pun;
+using Photon.Realtime;
 using UnityEngine.UI;
 using UnityEngine.SceneManagement;
 
@@ -26,7 +27,8 @@ public class GameManager : MonoBehaviourPunCallbacks
 
     public void EnterButton()
     {
-        if (setName != "")
+        // Evita iniciar varias conexiones si se pulsa el botón más de una vez.
+        if (setName != "" && !connecting.activeSelf && !PhotonNetwork.IsConnected)
         {
 			PhotonNetwork.AutomaticallySyncScene = true;
 			PhotonNetwork.ConnectUsingSettings();
@@ -42,6 +44,13 @@ public class GameManager : MonoBehaviourPunCallbacks
 	public override void OnConnectedToMaster()
 	{
         SceneManager.LoadScene("Lobby");
+	}
+
+	// Si la conexión falla, se oculta "Connecting" para que el jugador pueda reintentar.
+	public override void OnDisconnected(DisconnectCause cause)
+	{
+		Debug.LogWarning("Desconectado de Photon: " + cause);
+		connecting.SetActive(false);
 	}
 
 	

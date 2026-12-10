@@ -7,6 +7,8 @@ public class PlayerMovement : MonoBehaviour
 {
     public float moveSpeed = 3.5f;
     public float rotateSpeed = 100.0f;
+    [Tooltip("Velocidad vertical del salto (m/s). 10 equivale al salto anterior a 60 FPS.")]
+    public float jumpVelocity = 10f;
     private Rigidbody rb;
     private Animator anim;
     private bool canJump = true;
@@ -59,7 +61,9 @@ public class PlayerMovement : MonoBehaviour
             if (Input.GetButtonDown("Jump") && canJump == true)
             {
                 canJump = false;
-                rb.AddForce(Vector3.up * 600 * Time.deltaTime, ForceMode.VelocityChange);
+                // VelocityChange es un impulso instantáneo: no debe multiplicarse por
+                // Time.deltaTime, o la altura del salto dependería de los FPS.
+                rb.AddForce(Vector3.up * jumpVelocity, ForceMode.VelocityChange);
                 StartCoroutine(JumpAgain());
             }
         }

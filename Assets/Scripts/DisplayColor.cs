@@ -125,9 +125,11 @@ public class DisplayColor : MonoBehaviourPunCallbacks
         StartCoroutine(GetReadyToLeave());
     }
 
+	// Se llama desde el RPC SelectedColor, que ya corre en todos los clientes;
+	// antes cada cliente reenviaba AssignColor a todos (N² RPCs guardados en buffer).
 	public void ChooseColor()
     {
-		GetComponent<PhotonView>().RPC("AssignColor", RpcTarget.AllBuffered);
+		AssignColor();
     }
 
     public void PlayGunShot(string name, int weaponNumber)

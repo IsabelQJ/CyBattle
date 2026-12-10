@@ -86,6 +86,18 @@ public class NickNamesScript : MonoBehaviourPunCallbacks
 
 	public override void OnLeftRoom()
 	{
-		PhotonNetwork.LoadLevel("Lobby");
+		if (PhotonNetwork.IsConnected)
+		{
+			PhotonNetwork.LoadLevel("Lobby");
+		}
+	}
+
+	// Si se pierde la conexión durante la partida, se regresa al menú principal
+	// en lugar de quedarse en una escena sin red.
+	public override void OnDisconnected(Photon.Realtime.DisconnectCause cause)
+	{
+		Debug.LogWarning("Desconectado durante la partida: " + cause);
+		Cursor.visible = true;
+		UnityEngine.SceneManagement.SceneManager.LoadScene("MainMenu");
 	}
 }

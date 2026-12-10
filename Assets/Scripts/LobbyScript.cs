@@ -5,6 +5,7 @@ using Photon.Pun;
 using Photon.Realtime;
 using UnityEngine.UI;
 using UnityEngine.SceneManagement;
+using Hashtable = ExitGames.Client.Photon.Hashtable;
 
 public class LobbyScript : MonoBehaviourPunCallbacks
 {
@@ -15,6 +16,8 @@ public class LobbyScript : MonoBehaviourPunCallbacks
 	public GameObject roomNumber;
 
 	private string levelName = "";
+	private TypedLobby selectedLobby;
+	private bool joining = false;
 	private static string baseNickName = null;
 
 	private void Start()
@@ -25,41 +28,87 @@ public class LobbyScript : MonoBehaviourPunCallbacks
 			baseNickName = PhotonNetwork.LocalPlayer.NickName;
 		}
 	}
+
 	public void BackToMenu()
     {
 		baseNickName = null;
-		PhotonNetwork.Disconnect();
-        SceneManager.LoadScene("MainMenu");
+		if (PhotonNetwork.IsConnected)
+		{
+			// OnDisconnected carga el menú principal.
+			PhotonNetwork.Disconnect();
+		}
+		else
+		{
+			SceneManager.LoadScene("MainMenu");
+		}
     }
 
     public void JoinGameKillCount()
     {
-		levelName = "KillCount";
-		PhotonNetwork.JoinLobby(killCount);
+		JoinMode("KillCount", killCount);
     }
 
 	public void JoinGameTeamBattle()
 	{
-		levelName = "TeamBattle";
-		PhotonNetwork.JoinLobby(teamBattle);
+		JoinMode("TeamBattle", teamBattle);
 	}
 
 	public void JoinGameNoRespawn()
 	{
-		levelName = "NoRespawn";
-		PhotonNetwork.JoinLobby(noRespawn);
+		JoinMode("NoRespawn", noRespawn);
 	}
 
-	public override void OnJoinedLobby()
+	// Se busca sala directamente en el lobby del modo, sin depender de OnJoinedLobby.
+	// Así se evita entrar a una sala sin nivel si PUN vuelve a unirse a un lobby
+	// automáticamente al regresar de una partida.
+	void JoinMode(string level, TypedLobby lobby)
 	{
-		PhotonNetwork.JoinRandomRoom();
+		if (joining)
+		{
+			return;
+		}
+		if (!PhotonNetwork.IsConnectedAndReady || PhotonNetwork.Server != ServerConnection.MasterServer)
+		{
+			Debug.LogWarning("Todavía no hay conexión con el servidor maestro; intenta de nuevo en un momento.");
+			return;
+		}
+
+		joining = true;
+		levelName = level;
+		selectedLobby = lobby;
+
+		// Limpia el punto de aparición reservado en una partida anterior.
+		Hashtable props = new Hashtable();
+		props[SpawnCharacters.SpawnKey] = null;
+		PhotonNetwork.LocalPlayer.SetCustomProperties(props);
+
+		PhotonNetwork.JoinRandomRoom(null, 0, MatchmakingMode.FillRoom, selectedLobby, null);
 	}
 
 	public override void OnJoinRandomFailed(short returnCode, string message)
 	{
 		RoomOptions roomOptions = new RoomOptions();
 		roomOptions.MaxPlayers = 6;
-		PhotonNetwork.CreateRoom("Arena" + Random.Range(1, 1000), roomOptions);
+		// Nombre nulo: el servidor asigna uno único y no hay colisiones de nombre.
+		PhotonNetwork.CreateRoom(null, roomOptions, selectedLobby);
+	}
+
+	public override void OnCreateRoomFailed(short returnCode, string message)
+	{
+		Debug.LogWarning("No se pudo crear la sala: " + message);
+		joining = false;
+	}
+
+	public override void OnJoinRoomFailed(short returnCode, string message)
+	{
+		Debug.LogWarning("No se pudo entrar a la sala: " + message);
+		joining = false;
+	}
+
+	public override void OnDisconnected(DisconnectCause cause)
+	{
+		baseNickName = null;
+		SceneManager.LoadScene("MainMenu");
 	}
 
 	public override void OnJoinedRoom()
