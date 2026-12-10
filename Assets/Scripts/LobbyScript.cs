@@ -21,6 +21,8 @@ public class LobbyScript : MonoBehaviourPunCallbacks
 	private static string baseNickName = null;
 	private string pendingLevel = null;
 	private TypedLobby pendingLobby;
+	private const int MaxNamedRooms = 50;
+	private int namedRoomIndex = 0;
 
 	private void Start()
 	{
@@ -81,6 +83,7 @@ public class LobbyScript : MonoBehaviourPunCallbacks
 
 		pendingLevel = null;
 		joining = true;
+		namedRoomIndex = 0;
 		levelName = level;
 		selectedLobby = lobby;
 
@@ -100,24 +103,60 @@ public class LobbyScript : MonoBehaviourPunCallbacks
 		}
 	}
 
+	// Si no hay sala abierta, se usa JoinOrCreateRoom con nombres fijos por modo
+	// ("KillCount-1", "KillCount-2", ...). El servidor resuelve JoinOrCreate de forma
+	// atómica: si varios jugadores buscan a la vez, solo uno crea la sala y los demás
+	// entran a ella. Antes cada uno creaba su propia sala con CreateRoom(null) y
+	// quedaban separados. Si la sala ya está llena o cerrada, se prueba el siguiente número.
 	public override void OnJoinRandomFailed(short returnCode, string message)
+	{
+		namedRoomIndex = 1;
+		JoinOrCreateNamedRoom();
+	}
+
+	void JoinOrCreateNamedRoom()
 	{
 		RoomOptions roomOptions = new RoomOptions();
 		roomOptions.MaxPlayers = 6;
-		// Nombre nulo: el servidor asigna uno único y no hay colisiones de nombre.
-		PhotonNetwork.CreateRoom(null, roomOptions, selectedLobby);
+		if (namedRoomIndex > MaxNamedRooms)
+		{
+			// Muy improbable: todos los nombres están ocupados. El servidor asigna uno único.
+			namedRoomIndex = 0;
+			PhotonNetwork.CreateRoom(null, roomOptions, selectedLobby);
+			return;
+		}
+		PhotonNetwork.JoinOrCreateRoom(levelName + "-" + namedRoomIndex, roomOptions, selectedLobby);
 	}
 
 	public override void OnCreateRoomFailed(short returnCode, string message)
 	{
+		if (TryNextNamedRoom())
+		{
+			return;
+		}
 		Debug.LogWarning("No se pudo crear la sala: " + message);
 		joining = false;
 	}
 
 	public override void OnJoinRoomFailed(short returnCode, string message)
 	{
+		if (TryNextNamedRoom())
+		{
+			return;
+		}
 		Debug.LogWarning("No se pudo entrar a la sala: " + message);
 		joining = false;
+	}
+
+	bool TryNextNamedRoom()
+	{
+		if (!joining || namedRoomIndex <= 0)
+		{
+			return false;
+		}
+		namedRoomIndex++;
+		JoinOrCreateNamedRoom();
+		return true;
 	}
 
 	public override void OnDisconnected(DisconnectCause cause)
