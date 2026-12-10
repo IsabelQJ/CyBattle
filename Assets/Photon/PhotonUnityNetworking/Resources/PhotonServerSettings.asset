@@ -71,6 +71,10 @@ MonoBehaviour:
   - ResetForReplay
   - Rotator
   - PickedUp
+  - ApplyDeath
+  - ApplyHealth
+  - RequestPickup
+  - SetWeapon
   DisableAutoOpenWizard: 1
   ShowSettings: 1
   DevRegionSetOnce: 1
