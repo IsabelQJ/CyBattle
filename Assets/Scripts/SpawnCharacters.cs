@@ -18,21 +18,22 @@ public class SpawnCharacters : MonoBehaviour
         {
             
             PhotonNetwork.Instantiate(character.name, spawnPoints[PhotonNetwork.CurrentRoom.PlayerCount - 1].position, spawnPoints[PhotonNetwork.CurrentRoom.PlayerCount - 1].rotation);
+
+            if (PhotonNetwork.IsMasterClient && FindObjectOfType<WeaponPickups>() == null)
+            {
+                SpawnWeaponsStart();
+            }
 		}
     }
-	
-	// Update is called once per frame
-	void Update()
-    {
 
-    }
-
+    // Objetos de sala: pertenecen a la sala y no al host, así que no se
+    // destruyen cuando el host abandona la partida.
     public void SpawnWeaponsStart()
     {
         for (int i = 0; i < weapons.Length; i++)
         {
-            PhotonNetwork.Instantiate(weapons[i].name, weaponSpawnPoints[i].position, weaponSpawnPoints[i].rotation);
+            PhotonNetwork.InstantiateRoomObject(weapons[i].name, weaponSpawnPoints[i].position, weaponSpawnPoints[i].rotation);
         }
-    }    
+    }
     
 }

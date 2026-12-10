@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using UnityEngine;
 using Photon.Pun;
 using UnityEngine.UI;
-using UnityEditor.Rendering;
 using Photon.Realtime;
 
 public class DisplayColor : MonoBehaviourPunCallbacks
@@ -193,7 +192,8 @@ public class DisplayColor : MonoBehaviourPunCallbacks
     IEnumerator GetReadyToLeave()
     {
         yield return new WaitForSeconds(1);
-        namesObject.GetComponent<NickNamesScript>().Leaving();
+        // NickNamesScript.OnLeftRoom carga el Lobby una vez que se salió de la sala.
+        // Cargarlo aquí también podía cambiar la escena de toda la sala si el host salía.
         Cursor.visible = true;
 		PhotonNetwork.LeaveRoom();
 	}

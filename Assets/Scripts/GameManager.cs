@@ -20,7 +20,7 @@ public class GameManager : MonoBehaviourPunCallbacks
     // Update is called once per frame
     public void UpdateText()
     {
-        setName = playerNickname.text;
+        setName = playerNickname.text.Trim();
         PhotonNetwork.LocalPlayer.NickName = setName;
     }
 

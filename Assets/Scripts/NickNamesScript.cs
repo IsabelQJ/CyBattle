@@ -31,17 +31,6 @@ public class NickNamesScript : MonoBehaviourPunCallbacks
 		waitObject = GameObject.Find("Waiting BG");
 	}
 
-	public void Leaving()
-	{
-		StartCoroutine("BackToLobby");
-	}
-
-	IEnumerator BackToLobby()
-	{
-		yield return new WaitForSeconds(0.5f);
-		PhotonNetwork.LoadLevel("Lobby");
-	}
-
 	//This is for the Waiting screen
 
 	public void ReturnToLobby()
@@ -55,9 +44,11 @@ public class NickNamesScript : MonoBehaviourPunCallbacks
 		StartCoroutine(ToLobby());
 	}
 
+	// Se llama desde el RPC GunDamage, que ya se ejecuta en todos los clientes,
+	// así que el mensaje se muestra localmente sin reenviar más RPCs.
 	public void RunMessage(string win, string lose)
 	{
-		this.GetComponent<PhotonView>().RPC("DisplayMessage", RpcTarget.All, win, lose);
+		DisplayMessage(win, lose);
 		UpdateKills(win);
 	}
 
@@ -72,23 +63,17 @@ public class NickNamesScript : MonoBehaviourPunCallbacks
 		}
 	}
 
-	[PunRPC]
 	void DisplayMessage(string win, string lose)
 	{
 		displayPanel.SetActive(true);
 		messageText.text = win + " killed " + lose;
-		StartCoroutine(SwitchOffMessage());
+		StopCoroutine("SwitchOffMessage");
+		StartCoroutine("SwitchOffMessage");
 	}
 
 	IEnumerator SwitchOffMessage()
 	{
 		yield return new WaitForSeconds(3);
-		this.GetComponent<PhotonView>().RPC("MessageOff", RpcTarget.All);
-	}
-
-	[PunRPC]
-	void MessageOff()
-	{
 		displayPanel.SetActive(false);
 	}
 

@@ -25,7 +25,6 @@ public class WeaponChangeAdvanced : MonoBehaviour
 	public Transform[] thumbTargets;
 	public GameObject[] weapons;
     private int weaponNumber = 0;
-    private GameObject testForWeapons;
     private Image weaponIcon;
     private Text ammoAmtText;
     public Sprite[] weaponIcons;
@@ -47,10 +46,11 @@ public class WeaponChangeAdvanced : MonoBehaviour
 		ammoAmts[0] = 60;
 		ammoAmts[1] = 0;
 		ammoAmts[2] = 0;
-		ammoAmtText.text = ammoAmts[0].ToString();
 		//aimTarget = GameObject.Find("AimRef").transform;
 		if (this.gameObject.GetComponent<PhotonView>().IsMine == true)
         {
+           // El HUD de munición es compartido: solo el jugador local lo actualiza.
+           ammoAmtText.text = ammoAmts[0].ToString();
            cam = camObject.GetComponent<CinemachineVirtualCamera>();
            cam.Follow = this.gameObject.transform;
            cam.LookAt = this.gameObject.transform;
@@ -60,16 +60,7 @@ public class WeaponChangeAdvanced : MonoBehaviour
         {
             this.gameObject.GetComponent<PlayerMovement>().enabled = false;
         }
-
-        testForWeapons = GameObject.Find("Weapon1Pickup(Clone)");
-        if (testForWeapons == null)
-        {
-            if (this.gameObject.GetComponent<PhotonView>().Owner.IsMasterClient == true)
-            {
-                var spawner = GameObject.Find("SpawnScript");
-                spawner.GetComponent<SpawnCharacters>().SpawnWeaponsStart();
-            }
-        }
+        // Las armas recogibles ahora las crea SpawnCharacters como objetos de sala.
 	}
 
 
@@ -135,8 +126,9 @@ public class WeaponChangeAdvanced : MonoBehaviour
     [PunRPC]
     void GunMuzzleFlash()
     {
-		muzzleFlash[weaponNumber].SetActive(true);
-		StartCoroutine(MuzzleOff());
+		int flashIndex = weaponNumber;
+		muzzleFlash[flashIndex].SetActive(true);
+		StartCoroutine(MuzzleOff(flashIndex));
 	}
 
 	[PunRPC]
@@ -160,16 +152,12 @@ public class WeaponChangeAdvanced : MonoBehaviour
 		rig.Build();
 	}
 
-    IEnumerator MuzzleOff()
+    // Cada cliente apaga su propio fogonazo localmente; antes cada receptor
+    // reenviaba un RPC a todos (N² mensajes por disparo).
+    IEnumerator MuzzleOff(int flashIndex)
     {
         yield return new WaitForSeconds(0.03f);
-        this.GetComponent<PhotonView>().RPC("MuzzleFlashOff", RpcTarget.All);
+        muzzleFlash[flashIndex].SetActive(false);
     }
-
-    [PunRPC]
-    void MuzzleFlashOff()
-    {
-		muzzleFlash[weaponNumber].SetActive(false);
-	}
 
 }

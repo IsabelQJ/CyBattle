@@ -7,6 +7,8 @@ using UnityEngine.UI;
 public class PlayerCheck : MonoBehaviour
 {
     public int maxPlayersInRoom = 2;
+    [Tooltip("Jugadores mínimos para poder entrar a la arena.")]
+    public int minPlayersToStart = 2;
     public Text currentPlayers;
     public GameObject hint1, hint2;
     public GameObject enterButton;
@@ -14,16 +16,21 @@ public class PlayerCheck : MonoBehaviour
     // Update is called once per frame
     void Update()
     {
-        if (PhotonNetwork.CurrentRoom.PlayerCount == maxPlayersInRoom)
+        int playerCount = PhotonNetwork.CurrentRoom.PlayerCount;
+
+        if (playerCount >= maxPlayersInRoom)
         {
             PhotonNetwork.CurrentRoom.IsOpen = false;
-            hint1.SetActive(false);
-			hint2.SetActive(false);
-			enterButton.SetActive(true);
-		}
+        }
+
+        bool canStart = playerCount >= Mathf.Min(minPlayersToStart, maxPlayersInRoom);
+        hint1.SetActive(!canStart);
+        hint2.SetActive(!canStart);
+        enterButton.SetActive(canStart);
+
         if (enterButton.activeInHierarchy != true)
         {
-            currentPlayers.text = PhotonNetwork.CurrentRoom.PlayerCount.ToString() + "/" + maxPlayersInRoom.ToString();
+            currentPlayers.text = playerCount.ToString() + "/" + maxPlayersInRoom.ToString();
         }
         else
         {
@@ -33,6 +40,8 @@ public class PlayerCheck : MonoBehaviour
 
     public void EnterTheArena()
     {
+        // Al empezar la partida se cierra la sala para que nadie entre a media ronda.
+        PhotonNetwork.CurrentRoom.IsOpen = false;
 		this.gameObject.SetActive(false);
 	}
 }
