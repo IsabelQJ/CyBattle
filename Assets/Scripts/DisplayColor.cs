@@ -27,6 +27,11 @@ public class DisplayColor : MonoBehaviourPunCallbacks
         teamMode = namesObject.GetComponent<NickNamesScript>().teamMode;
         isRespawn = namesObject.GetComponent<NickNamesScript>().noRespawn;
         GetComponent<PlayerMovement>().noRespawn = isRespawn;
+        // Nombre y vida sobre la cabeza de los demás jugadores (y bots).
+        if (!PlayerIdentity.IsLocalHuman(GetComponent<PhotonView>()) && GetComponent<OverheadHealth>() == null)
+        {
+            gameObject.AddComponent<OverheadHealth>();
+        }
 	}
 
 	private void Update()
@@ -111,7 +116,13 @@ public class DisplayColor : MonoBehaviourPunCallbacks
         {
             return;
         }
-        float health = namesObject.GetComponent<NickNamesScript>().healthbars[slot].fillAmount - damageAmt;
+        // En TeamBattle no hay fuego amigo. Se revisa aquí, en el dueño del herido, para
+        // que valga igual para disparos de jugadores en línea y de bots.
+        if (SameTeam(FindSlot(shooterName), slot))
+        {
+            return;
+        }
+        float health =namesObject.GetComponent<NickNamesScript>().healthbars[slot].fillAmount - damageAmt;
         // RpcTarget.All se ejecuta localmente de inmediato, así que el siguiente
         // disparo que procese este cliente ya ve la vida actualizada.
         if (health <= 0.001f)
@@ -151,6 +162,17 @@ public class DisplayColor : MonoBehaviourPunCallbacks
         this.gameObject.GetComponentInChildren<AimLookAtRef>().isDead = true;
         namesObject.GetComponent<NickNamesScript>().RunMessage(shooterName, name);
         this.gameObject.layer = LayerMask.NameToLayer("Ignore Raycast");
+    }
+
+    // Lugares 0-2 son el equipo rojo y 3-5 el verde (igual que TeamKillCount).
+    bool SameTeam(int slotA, int slotB)
+    {
+        if (!teamMode || slotA < 0 || slotB < 0 || slotA == slotB)
+        {
+            return false;
+        }
+        int half = namesObject.GetComponent<NickNamesScript>().names.Length / 2;
+        return (slotA < half) == (slotB < half);
     }
 
     int FindSlot(string name)
